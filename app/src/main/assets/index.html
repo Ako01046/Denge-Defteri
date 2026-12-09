@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#070a0f;color:#eef2f6;font-family:Georgia,serif;touch-action:none}
-  #hud{position:fixed;top:14px;left:14px;right:14px;pointer-events:none}
+  #hud{position:fixed;top:14px;left:14px;right:14px;pointer-events:none;z-index:5}
   #night{font-size:12px;color:#93c5fd;letter-spacing:.9px;font-family:sans-serif}
   #line{font-size:15px;margin-top:5px;line-height:1.35}
   #whisper{font-size:13px;color:#fbbf24;margin-top:5px;min-height:18px}
   #stat{font-size:12px;color:#cbd5e1;margin-top:6px;font-family:sans-serif}
   #meterWrap{margin-top:7px;width:150px;height:6px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden}
   #meter{height:100%;width:0%;background:#38bdf8}
-  #bar{position:fixed;bottom:14px;right:14px;display:flex;gap:8px}
+  #bar{position:fixed;bottom:14px;right:14px;display:flex;gap:8px;z-index:6}
   .mini{padding:8px 12px;font-size:12px;border:1px solid #334155;border-radius:8px;background:rgba(15,23,42,.85);color:#e2e8f0;font-family:sans-serif}
-  #intro,#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(6,9,14,.92);padding:28px;text-align:center}
-  #end{display:none}
+  #intro,#end{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;background:rgba(6,9,14,.92);padding:28px;text-align:center;z-index:20}
+  #end{display:none;pointer-events:none}
   .tag{font-size:12px;color:#93c5fd;font-family:sans-serif;letter-spacing:1px}
   h1{margin:8px 0 0;font-size:28px;font-weight:600}
   .desc{margin-top:12px;font-size:15px;line-height:1.5;max-width:380px;color:#cbd5e1}
@@ -50,26 +50,16 @@
   <div id="endText"></div>
   <div id="choices"></div>
 </div>
-<script src="three.min.js"></script>
 <script>
 const SAVE_KEY = "denge_defteri_v2";
 let muted = false, started = false, actx = null;
 const mem = { night: 0, rivalCut: 0, fakeExposed: false, witnessLost: 0, wins: 0, heat: 0, mercy: 0, bestCombo: 0 };
 
-function loadSave() {
-  try {
-    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
-    if (!d) return;
-    Object.assign(mem, d);
-    mem.night = Math.max(0, Math.min(4, mem.night || 0));
-  } catch (_) {}
-}
-function persist() {
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(mem)); } catch (_) {}
-}
-function buzz(ms) {
-  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
-}
+window.onerror = function (msg) {
+  const el = document.getElementById("whisper");
+  if (el) el.textContent = "HATA: " + msg;
+};
+
 function tone(freq, dur, type, vol) {
   if (muted) return;
   try {
@@ -83,6 +73,31 @@ function tone(freq, dur, type, vol) {
     o.connect(g); g.connect(actx.destination);
     o.start(); o.stop(actx.currentTime + dur);
   } catch (_) {}
+}
+
+document.getElementById("startBtn").addEventListener("click", () => {
+  started = true;
+  const intro = document.getElementById("intro");
+  intro.style.display = "none";
+  intro.style.pointerEvents = "none";
+  tone(294, 0.14, "triangle", 0.06);
+});
+</script>
+<script src="three.min.js"></script>
+<script>
+function loadSave() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+    if (!d) return;
+    Object.assign(mem, d);
+    mem.night = Math.max(0, Math.min(4, mem.night || 0));
+  } catch (_) {}
+}
+function persist() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(mem)); } catch (_) {}
+}
+function buzz(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
 }
 function buildNights() {
   return [
@@ -170,6 +185,11 @@ function stoneTexture() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(2, 2);
   return t;
+}
+
+if (typeof THREE === "undefined") {
+  document.getElementById("whisper").textContent = "HATA: three.min.js yüklenmedi";
+  throw new Error("THREE missing");
 }
 
 const scene = new THREE.Scene();
@@ -285,7 +305,9 @@ function startNight(i) {
   timeLeft = Math.max(26, 34 + i * 2 + mem.mercy * 2 - mem.heat);
   over = false;
 
-  document.getElementById("end").style.display = "none";
+  const endEl = document.getElementById("end");
+  endEl.style.display = "none";
+  endEl.style.pointerEvents = "none";
   document.getElementById("night").textContent = n.title;
   document.getElementById("line").textContent = n.line;
   document.getElementById("whisper").textContent = n.note;
@@ -339,14 +361,11 @@ function finish(ok, reason) {
     });
   }
   document.getElementById("endText").textContent = txt;
-  document.getElementById("end").style.display = "flex";
+  const endEl = document.getElementById("end");
+  endEl.style.display = "flex";
+  endEl.style.pointerEvents = "auto";
 }
 
-document.getElementById("startBtn").onclick = () => {
-  started = true;
-  document.getElementById("intro").style.display = "none";
-  tone(294, 0.14, "triangle", 0.06);
-};
 document.getElementById("muteBtn").onclick = e => {
   muted = !muted;
   e.target.textContent = muted ? "Ses: Kapalı" : "Ses: Açık";
